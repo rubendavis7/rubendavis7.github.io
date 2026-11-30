@@ -22,6 +22,16 @@ With no env vars set, applications and feedback are saved to `data/*.jsonl` (git
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests for calculator math and validation |
 
+## Demo mode (on by default)
+
+The site ships as a preview. Unless the env var `LIVE_INTAKE` is exactly `true`:
+
+- `POST /api/apply` validates as usual and returns a success response with a fake `DEMO-…` reference and the estimate, but saves nothing and sends no webhook or email.
+- `POST /api/feedback` validates and returns `ok` without looking up or saving anything.
+- A banner on the calculator, application form and thank-you screen reads "Preview only. Nothing you enter is submitted, saved or sent."
+
+To take real applications, set `LIVE_INTAKE=true` and redeploy. The flag lives in `lib/demo-mode.ts`.
+
 ## Before launch: clear every [VERIFY]
 
 The site ships with placeholders. Each one shows an amber **VERIFY** tag on the page until you confirm it.

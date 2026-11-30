@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import { calculateEstimate, estimateRange } from "@/lib/calculator";
+import { DEMO_ID_PREFIX, isDemoMode } from "@/lib/demo-mode";
 import { notifyNewApplication } from "@/lib/notify";
 import { clientIp, isRateLimited } from "@/lib/rate-limit";
 import { BRAND, CONSENT } from "@/lib/site-config";
@@ -11,10 +12,10 @@ const MAX_BODY_BYTES = 10_000;
 // No 0/O or 1/I/L, so an ID read over the phone can't be misheard.
 const ID_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-function newApplicationId(): string {
+function newApplicationId(prefix: string = BRAND.idPrefix): string {
   let id = "";
   for (let i = 0; i < 8; i++) id += ID_ALPHABET[randomInt(ID_ALPHABET.length)];
-  return `${BRAND.idPrefix}-${id}`;
+  return `${prefix}-${id}`;
 }
 
 function fail(status: number, error: string, extra?: Record<string, unknown>) {
@@ -55,8 +56,18 @@ export async function POST(request: Request) {
     return fail(422, "Some details need another look.", { fieldErrors: result.errors });
   }
 
-  const now = new Date().toISOString();
   const estimate = estimateRange(calculateEstimate(result.data.annualSales, result.data.timeInBusiness));
+
+  // DEMO MODE: answer like a real submission, but stop here. Nothing below this
+  // line runs, so nothing is saved to disk or Redis and no webhook or email goes out.
+  if (isDemoMode()) {
+    return NextResponse.json(
+      { ok: true, applicationId: newApplicationId(DEMO_ID_PREFIX), estimate },
+      { status: 201 },
+    );
+  }
+
+  const now = new Date().toISOString();
   const record: ApplicationRecord = {
     id: newApplicationId(),
     createdAt: now,
