@@ -13,7 +13,8 @@
  * How the estimate works (three steps):
  *
  *   1. monthlyRevenue  = annualSales / 12
- *   2. fundingAmount   = monthlyRevenue x tier.revenueMultiple
+ *   2. fundingAmount   = monthlyRevenue x tier.revenueMultiple (1.5 for every tier,
+ *                        see FUNDING_MULTIPLE_OF_MONTHLY_REVENUE below)
  *                        (never more than MAX_FUNDING_AMOUNT,
  *                         rounded down to the nearest FUNDING_ROUND_TO)
  *   3. totalPayback    = fundingAmount x tier.factorRate
@@ -35,7 +36,16 @@ export const DEFAULT_ANNUAL_SALES = 500_000;
 /** Below this annual sales figure we show the "smaller offer, specialist review" notice. */
 export const SMALL_OFFER_SALES_THRESHOLD = 300_000;
 
-/** [VERIFY] Largest amount the calculator will ever show. */
+/**
+ * [VERIFY] THE HEADLINE NUMBER. Every eligible visitor is shown this multiple of
+ * their MONTHLY revenue (annual sales / 12), the same for every time-in-business
+ * tier. 1.5 means $25,000 a month shows $37,500.
+ * To change it, change this one number. To give tiers different multiples
+ * again, set revenueMultiple on each tier below to its own value.
+ */
+export const FUNDING_MULTIPLE_OF_MONTHLY_REVENUE = 1.5;
+
+/** [VERIFY] Largest amount the calculator will ever show (hit above $4,000,000 in sales at 1.5x). */
 export const MAX_FUNDING_AMOUNT = 500_000;
 
 /** Estimates are rounded down to the nearest multiple of this. */
@@ -69,10 +79,10 @@ export interface TibTier {
  */
 export const TIB_TIERS: readonly TibTier[] = [
   { id: "not-open", label: "Not open yet", eligible: false, revenueMultiple: 0, factorRate: 0, termMonths: 0 },
-  { id: "3-9m", label: "3 – 9 months", eligible: true, revenueMultiple: 0.5, factorRate: 1.45, termMonths: 6 },
-  { id: "10-24m", label: "10 – 24 months", eligible: true, revenueMultiple: 0.75, factorRate: 1.38, termMonths: 9 },
-  { id: "2-5y", label: "2 – 5 years", eligible: true, revenueMultiple: 1.0, factorRate: 1.32, termMonths: 12 },
-  { id: "5y-plus", label: "5 years+", eligible: true, revenueMultiple: 1.25, factorRate: 1.28, termMonths: 15 },
+  { id: "3-9m", label: "3 – 9 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.45, termMonths: 6 },
+  { id: "10-24m", label: "10 – 24 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.38, termMonths: 9 },
+  { id: "2-5y", label: "2 – 5 years", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.32, termMonths: 12 },
+  { id: "5y-plus", label: "5 years+", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.28, termMonths: 15 },
 ];
 
 export const DEFAULT_TIB: TibId = "2-5y";
