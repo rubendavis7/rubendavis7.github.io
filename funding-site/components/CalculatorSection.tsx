@@ -1,4 +1,5 @@
 import { Calculator } from "./Calculator";
+import { DemoBanner } from "./DemoBanner";
 import { Container, SectionHeading } from "./ui";
 
 export function CalculatorSection({ as = "h2" }: { as?: "h1" | "h2" }) {
@@ -18,6 +19,7 @@ export function CalculatorSection({ as = "h2" }: { as?: "h1" | "h2" }) {
             Two inputs. No sign-up. It takes about ten seconds.
           </SectionHeading>
         )}
+        <DemoBanner className="mt-8" />
         <div className="mt-10">
           <Calculator />
         </div>
