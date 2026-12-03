@@ -20,22 +20,42 @@ class LLMError(Exception):
 
 
 class BadReply(LLMError):
-    """The model answered, but not with usable JSON. Worth asking again."""
+    """The model answered, but not with usable JSON. Worth asking again.
+    `reply` keeps the raw text so a retry can show the model what was rejected."""
+
+    def __init__(self, message, reply: str = ""):
+        super().__init__(message)
+        self.reply = reply
+
+
+class Truncated(BadReply):
+    """The reply hit max_tokens. Worth asking again, for something shorter."""
 
 
 def extract_json(text: str) -> dict:
-    """Pull one JSON object out of a model reply (tolerates ```json fences and chatter)."""
+    """Pull one JSON object out of a model reply (tolerates ```json fences and chatter, even chatter
+    that contains braces): the first '{' that starts a complete JSON object wins."""
     text = text.strip()
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
-    if fence:
-        text = fence.group(1).strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end <= start:
-        raise BadReply("model reply contained no JSON object")
     try:
-        return json.loads(text[start:end + 1])
-    except json.JSONDecodeError as e:
-        raise BadReply(f"model reply was not valid JSON: {e}") from e
+        whole = json.loads(text)
+    except ValueError:
+        whole = None
+    if isinstance(whole, dict):
+        return whole
+    if isinstance(whole, list):
+        raise BadReply("model reply was a JSON list; it must be one JSON object", text)
+    dec, pos, first_error = json.JSONDecoder(), text.find("{"), None
+    if pos == -1:
+        raise BadReply("model reply contained no JSON object", text)
+    while pos != -1:
+        try:
+            obj, _ = dec.raw_decode(text, pos)
+            if isinstance(obj, dict):
+                return obj
+        except ValueError as e:
+            first_error = first_error or e
+        pos = text.find("{", pos + 1)
+    raise BadReply(f"model reply was not valid JSON: {first_error}", text)
 
 
 class AnthropicClient:
@@ -74,9 +94,9 @@ class AnthropicClient:
                 raise LLMError(f"could not reach the API: {last}") from e
         else:
             raise LLMError(f"API failed after retries: {last}")
-        if data.get("stop_reason") == "max_tokens":
-            raise LLMError("reply was cut off (max_tokens); try a smaller scene or raise --max-tokens")
         text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+        if data.get("stop_reason") == "max_tokens":
+            raise Truncated("reply was cut off (max_tokens); try a smaller scene or raise --max-tokens", text)
         return extract_json(text)
 
 

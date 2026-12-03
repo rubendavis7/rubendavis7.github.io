@@ -12,8 +12,10 @@ and resumed.  Long movies work because the story is built top-down in small piec
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 SIZES = ["EXTREME_WIDE", "WIDE", "FULL", "MEDIUM", "MEDIUM_CLOSE", "CLOSE", "EXTREME_CLOSE", "OVER_SHOULDER", "INSERT"]
@@ -29,30 +31,83 @@ DEFAULT_STYLE = (
 )
 
 
+class ProjectFileError(ValueError):
+    """A project file is damaged (not JSON, or the wrong shape); the message names the file."""
+
+
 class ValidationError(Exception):
     def __init__(self, problems):
         self.problems = list(problems)
         super().__init__("; ".join(self.problems))
 
 
+NARRATOR = "narrator"   # dialogue speaker that needs no bible entry
+
+
 def slugify(text: str, fallback: str = "item") -> str:
-    s = re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
-    return s[:40] or fallback
+    """Lowercase ascii slug; accents are folded ('Cafe Zurich'), other scripts are dropped."""
+    folded = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode()
+    s = re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
+    return s[:40].strip("-") or fallback
+
+
+# Common ways a model spells the vocabulary; applied only when the plain spelling is not allowed.
+ALIASES = {
+    "CLOSE_UP": "CLOSE", "CLOSEUP": "CLOSE", "MEDIUM_CLOSE_UP": "MEDIUM_CLOSE", "EXTREME_CLOSE_UP": "EXTREME_CLOSE",
+    "BIG_CLOSE_UP": "EXTREME_CLOSE", "MID": "MEDIUM", "MEDIUM_WIDE": "FULL", "LONG": "WIDE", "ESTABLISHING": "EXTREME_WIDE",
+    "OTS": "OVER_SHOULDER", "OVER_THE_SHOULDER": "OVER_SHOULDER", "CUTAWAY": "INSERT",
+    "EYE_LEVEL": "EYE", "LOW_ANGLE": "LOW", "HIGH_ANGLE": "HIGH", "BIRDS_EYE_VIEW": "BIRDS_EYE",
+    "BIRD_S_EYE": "BIRDS_EYE", "BIRDSEYE": "BIRDS_EYE", "OVERHEAD": "BIRDS_EYE", "DUTCH_ANGLE": "DUTCH",
+    "DOLLY_IN": "PUSH_IN", "PUSH": "PUSH_IN", "ZOOM_IN": "PUSH_IN", "DOLLY_OUT": "PULL_OUT", "PULL_BACK": "PULL_OUT",
+    "ZOOM_OUT": "PULL_OUT", "PAN_L": "PAN_LEFT", "PAN_R": "PAN_RIGHT", "TRUCK_LEFT": "TRACK_LEFT",
+    "TRUCK_RIGHT": "TRACK_RIGHT", "DOLLY_LEFT": "TRACK_LEFT", "DOLLY_RIGHT": "TRACK_RIGHT", "FIXED": "STATIC",
+    "LOCKED": "STATIC", "NONE": "STATIC", "HAND_HELD": "HANDHELD", "ARC": "ORBIT", "CRANE": "CRANE_UP",
+}
 
 
 def _enum(value, allowed, default=None):
-    """Normalize 'medium close' / 'Medium-Close' to MEDIUM_CLOSE; return None if unknown."""
+    """Normalize 'medium close' / 'Close-Up' / 'dolly in' to the vocabulary; None if unknown."""
     if value is None:
         return default
-    v = re.sub(r"[\s\-]+", "_", str(value).strip()).upper()
-    return v if v in allowed else None
+    v = re.sub(r"[^A-Za-z0-9]+", "_", str(value).strip().replace("'", "")).strip("_").upper()
+    if v in allowed:
+        return v
+    for suffix in ("_SHOT", "_ANGLE", "_MOVE", "_MOVEMENT"):
+        if v.endswith(suffix) and v[: -len(suffix)] in allowed:
+            return v[: -len(suffix)]
+    alias = ALIASES.get(v)
+    return alias if alias in allowed else None
+
+
+def _list(d, key, problems, where) -> list:
+    """d[key] as a list: missing/null is empty, anything but a list is reported (never iterated)."""
+    v = d.get(key)
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        problems.append(f"{where}: '{key}' must be a list, not {type(v).__name__}")
+        return []
+    return v
+
+
+def fps_of(*sources) -> float | int:
+    """Frame rate from the first source dict that has a usable 'fps'; whole numbers stay int. Default 24."""
+    for src in sources:
+        try:
+            fps = float((src or {}).get("fps") or 0)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(fps) and fps > 0:
+            return int(fps) if fps == int(fps) else fps
+    return 24
 
 
 def _num(value, lo, hi, default):
     try:
-        return max(lo, min(hi, float(value)))
+        x = float(value)
     except (TypeError, ValueError):
         return default
+    return max(lo, min(hi, x)) if math.isfinite(x) else default
 
 
 def _text(d, key, problems, where, required=True):
@@ -77,16 +132,16 @@ def check_bible(d: dict) -> dict:
         "logline": _text(d, "logline", problems, "bible"),
         "genre": _text(d, "genre", problems, "bible", required=False),
         "tone": _text(d, "tone", problems, "bible", required=False),
-        "themes": [str(t) for t in d.get("themes", []) if str(t).strip()],
+        "themes": [str(t) for t in _list(d, "themes", problems, "bible") if str(t).strip()],
     }
     st = d.get("style") if isinstance(d.get("style"), dict) else {}
     out["style"] = {
         "look": str(st.get("look") or DEFAULT_STYLE),
-        "palette": [str(c) for c in st.get("palette", [])],
+        "palette": [str(c) for c in _list(st, "palette", problems, "bible style")],
         "camera_language": str(st.get("camera_language") or ""),
     }
     chars, seen = [], set()
-    for i, c in enumerate(d.get("characters") or []):
+    for i, c in enumerate(_list(d, "characters", problems, "bible")):
         if not isinstance(c, dict):
             problems.append(f"characters[{i}] must be an object")
             continue
@@ -113,7 +168,7 @@ def check_bible(d: dict) -> dict:
         problems.append("bible needs at least one character")
     out["characters"] = chars
     locs, seenl = [], set()
-    for i, loc in enumerate(d.get("locations") or []):
+    for i, loc in enumerate(_list(d, "locations", problems, "bible")):
         if not isinstance(loc, dict):
             problems.append(f"locations[{i}] must be an object")
             continue
@@ -150,8 +205,8 @@ def check_outline(d: dict, bible: dict) -> dict:
         if not isinstance(s, dict):
             problems.append(f"{where} must be an object")
             continue
-        chars = [slugify(c) for c in s.get("character_ids") or []]
-        locs = [slugify(x) for x in s.get("location_ids") or []]
+        chars = [slugify(c) for c in _list(s, "character_ids", problems, where)]
+        locs = [slugify(x) for x in _list(s, "location_ids", problems, where)]
         for c in chars:
             if c not in cids:
                 problems.append(f"{where}: unknown character id '{c}'")
@@ -188,11 +243,11 @@ def check_scene_list(d: dict, bible: dict, seq: dict) -> dict:
         loc = slugify(s.get("location_id") or "")
         if loc not in lids:
             problems.append(f"{where}: unknown location_id '{loc}' (use one of {sorted(lids)})")
-        chars = [slugify(c) for c in s.get("character_ids") or []]
+        chars = [slugify(c) for c in _list(s, "character_ids", problems, where)]
         for c in chars:
             if c not in cids:
                 problems.append(f"{where}: unknown character id '{c}' (use one of {sorted(cids)})")
-        beats = [str(b) for b in s.get("beats") or [] if str(b).strip()]
+        beats = [str(b) for b in _list(s, "beats", problems, where) if str(b).strip()]
         if not beats:
             problems.append(f"{where}: needs 'beats'")
         out.append({
@@ -235,16 +290,16 @@ def check_shot_list(d: dict, bible: dict, scene: dict) -> dict:
             problems.append(f"{where}: movement must be one of {MOVES}")
         if light is None:
             problems.append(f"{where}: lighting must be one of {LIGHTING}")
-        frame = [slugify(c) for c in s.get("characters_in_frame") or []]
+        frame = [slugify(c) for c in _list(s, "characters_in_frame", problems, where)]
         for c in frame:
             if c not in cids:
                 problems.append(f"{where}: unknown character id '{c}' (use one of {sorted(cids)})")
         dialogue = []
-        for j, line in enumerate(s.get("dialogue") or [], 1):
+        for j, line in enumerate(_list(s, "dialogue", problems, where), 1):
             who = slugify((line or {}).get("character") or "") if isinstance(line, dict) else ""
             text = str(line.get("line") or "").strip() if isinstance(line, dict) else ""
-            if who not in cids:
-                problems.append(f"{where}: dialogue {j} has unknown character '{who}'")
+            if who not in cids and who != NARRATOR:
+                problems.append(f"{where}: dialogue {j} has unknown character '{who}' (use one of {sorted(cids)} or '{NARRATOR}')")
             if text:
                 dialogue.append({"character": who, "line": text})
         duration = _num(s.get("duration_s"), 1.0, 20.0, 4.0)
@@ -289,7 +344,11 @@ class Project:
             if default is not None:
                 return default
             raise FileNotFoundError(f"{f} not found. Run the earlier stages first (see `status`).")
-        return json.loads(f.read_text(encoding="utf-8"))
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except ValueError as e:         # includes JSONDecodeError and bad UTF-8
+            raise ProjectFileError(f"{f} is damaged ({e}). Fix or delete it, then re-run `write` "
+                                   "(add --force --only <id> to redo one scene).") from None
 
     def save(self, data, *parts) -> Path:
         f = self.p(*parts)
@@ -301,6 +360,22 @@ class Project:
 
     def has(self, *parts) -> bool:
         return self.p(*parts).is_file()
+
+    def usable(self, *parts, key: str | None = None) -> bool:
+        """True if the file exists, parses as a JSON object, and (if given) holds `key`.
+        Resume logic uses this so an empty or truncated file is redone, not mistaken for finished work."""
+        try:
+            data = self.load(*parts)
+        except (FileNotFoundError, ProjectFileError):
+            return False
+        return isinstance(data, dict) and (key is None or key in data)
+
+    def _checked(self, *parts, key: str) -> dict:
+        data = self.load(*parts)
+        if not isinstance(data, dict) or not isinstance(data.get(key), list):
+            raise ProjectFileError(f"{self.p(*parts)} has no '{key}' list. Fix or delete it, then re-run `write` "
+                                   "(add --force --only <id> to redo one scene).")
+        return data
 
     # --- typed access
     @property
@@ -318,20 +393,28 @@ class Project:
     def sequences(self) -> list[dict]:
         return self.outline["sequences"]
 
-    def scenes(self) -> list[dict]:
+    def scenes(self, skip_damaged=False) -> list[dict]:
         out = []
         for seq in self.sequences():
-            if self.has("sequences", f"{seq['id']}.json"):
-                out.extend(self.load("sequences", f"{seq['id']}.json")["scenes"])
+            rel = ("sequences", f"{seq['id']}.json")
+            if not self.has(*rel):
+                continue
+            if skip_damaged and not self.usable(*rel, key="scenes"):
+                continue
+            out.extend(self._checked(*rel, key="scenes")["scenes"])
         return out
 
-    def shots(self) -> list[dict]:
-        """Every shot in story order, each annotated with its scene's location/title."""
+    def shots(self, skip_damaged=False) -> list[dict]:
+        """Every shot in story order, each annotated with its scene's location/title.
+        skip_damaged=True ignores unreadable scene files instead of raising (used by `status`)."""
         out = []
-        for scene in self.scenes():
-            if not self.has("scenes", f"{scene['id']}.json"):
+        for scene in self.scenes(skip_damaged):
+            rel = ("scenes", f"{scene['id']}.json")
+            if not self.has(*rel):
                 continue
-            for shot in self.load("scenes", f"{scene['id']}.json")["shots"]:
+            if skip_damaged and not self.usable(*rel, key="shots"):
+                continue
+            for shot in self._checked(*rel, key="shots")["shots"]:
                 out.append({**shot, "scene_title": scene["title"], "location_id": scene["location_id"]})
         return out
 

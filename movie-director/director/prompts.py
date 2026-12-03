@@ -92,4 +92,4 @@ Return JSON:
 
 The shots must total about {secs} seconds (average 3 to 5 seconds; fast comedy cuts shorter, emotional beats longer).
 Vary shot size so the scene breathes: establish with a wide, cover action in mediums, land emotion in closes.
-Keep dialogue short and funny or true. Every beat of the scene must appear on screen."""
+Keep dialogue short and funny or true. A narrator may speak with the character id "narrator". Every beat of the scene must appear on screen."""

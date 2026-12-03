@@ -1,0 +1,3 @@
+# Pillow draws the storyboard cards used by the animatic and the assembled preview.
+# Everything else is plain Python. You also need ffmpeg (animatic/assemble) and Blender (rendering).
+Pillow>=10
