@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  FUNDING_MULTIPLE_OF_MONTHLY_REVENUE,
   MAX_ANNUAL_SALES,
-  FUNDING_MULTIPLE_OF_ANNUAL_SALES,
   MAX_FUNDING_AMOUNT,
   MIN_ANNUAL_SALES,
   SLIDER_STEPS,
@@ -14,6 +14,7 @@ import {
   sliderToSales,
 } from "./calculator";
 import { formatPhone, formatUSD, parseDollars } from "./format";
+import { REQUEST_LIMITS } from "./site-config";
 
 describe("calculateEstimate boundaries", () => {
   it("returns ineligible for 'Not open yet' at any sales figure", () => {
@@ -33,9 +34,11 @@ describe("calculateEstimate boundaries", () => {
     const e = calculateEstimate(10_000, "2-5y");
     expect(e.status).toBe("ok");
     if (e.status !== "ok") return;
-    expect(e.fundingAmount).toBe(15_000); // 10,000 x 1.5
+    expect(e.fundingAmount).toBe(1_600); // 833.33 a month x 2 = 1,666.67, rounded down to $100
+    expect(e.totalPayback).toBe(2_112); // 1,600 x 1.32
+    expect(e.monthlyPayment).toBe(176); // 2,112 / 12
+    expect(e.weeklyPayment).toBe(41); // 2,112 / 52 = 40.6
     expect(e.needsSpecialistReview).toBe(true);
-    expect(e.monthlyPayment).toBeGreaterThan(0);
   });
 
   it("flags $299,999 for review but not $300,000", () => {
@@ -43,38 +46,63 @@ describe("calculateEstimate boundaries", () => {
     const at = calculateEstimate(300_000, "2-5y");
     expect(below.status === "ok" && below.needsSpecialistReview).toBe(true);
     expect(at.status === "ok" && at.needsSpecialistReview).toBe(false);
-    expect(at.status === "ok" && at.fundingAmount).toBe(450_000); // 300,000 x 1.5
-    expect(below.status === "ok" && below.fundingAmount).toBe(449_900); // 449,998.5, rounded down to $100
+    expect(at.status === "ok" && at.fundingAmount).toBe(50_000); // 25,000 a month x 2
+    expect(below.status === "ok" && below.fundingAmount).toBe(49_900); // 49,999.83, rounded down to $100
   });
 
   it("applies the factor rate and term at $300,000 / 2-5 years", () => {
     const e = calculateEstimate(300_000, "2-5y");
     if (e.status !== "ok") throw new Error("expected ok");
-    expect(e.totalPayback).toBe(594_000); // 450,000 x 1.32
-    expect(e.monthlyPayment).toBe(49_500); // 594,000 / 12
-    expect(e.weeklyPayment).toBe(11_423); // 594,000 / 52 = 11,423.08
+    expect(e.totalPayback).toBe(66_000); // 50,000 x 1.32
+    expect(e.monthlyPayment).toBe(5_500); // 66,000 / 12
+    expect(e.weeklyPayment).toBe(1_269); // 66,000 / 52 = 1,269.2
   });
 
-  it("shows 1.5x annual sales to every eligible tier, whatever the time in business", () => {
-    expect(FUNDING_MULTIPLE_OF_ANNUAL_SALES).toBe(1.5);
+  it("shows 2x MONTHLY revenue to every eligible tier, whatever the time in business", () => {
+    expect(FUNDING_MULTIPLE_OF_MONTHLY_REVENUE).toBe(2);
     for (const tier of TIB_TIERS.filter((t) => t.eligible)) {
-      expect(tier.salesMultiple).toBe(1.5);
-      for (const sales of [10_000, 120_000, 1_200_000, 3_600_000, 5_000_000]) {
+      expect(tier.revenueMultiple).toBe(2);
+      // [annual sales, expected funding]: $10K, $25K, $50K and $100K a month.
+      for (const [sales, funding] of [[120_000, 20_000], [300_000, 50_000], [600_000, 100_000], [1_200_000, 200_000]]) {
         const e = calculateEstimate(sales, tier.id);
         if (e.status !== "ok") throw new Error("expected ok");
-        expect(e.fundingAmount).toBe(sales * 1.5);
+        expect(e.fundingAmount).toBe(funding);
         expect(e.capped).toBe(false);
       }
     }
   });
 
-  it("at $5,000,000 shows 1.5x ($7,500,000); the default cap is exactly that, so it never limits anyone", () => {
-    expect(MAX_FUNDING_AMOUNT).toBe(MAX_ANNUAL_SALES * FUNDING_MULTIPLE_OF_ANNUAL_SALES);
+  it("at the top of the slider ($5,000,000) shows $833,300, well inside the $5,000,000 ceiling", () => {
     const e = calculateEstimate(5_000_000, "5y-plus");
     if (e.status !== "ok") throw new Error("expected ok");
-    expect(e.fundingAmount).toBe(7_500_000);
+    expect(e.fundingAmount).toBe(833_300); // 416,666.67 a month x 2, rounded down
     expect(e.capped).toBe(false);
     expect(e.needsSpecialistReview).toBe(false);
+  });
+
+  it("never shows more than the ceiling, and the ceiling matches what the application form accepts", () => {
+    expect(MAX_FUNDING_AMOUNT).toBe(5_000_000);
+    expect(REQUEST_LIMITS.max).toBe(MAX_FUNDING_AMOUNT);
+    for (const tier of TIB_TIERS.filter((t) => t.eligible)) {
+      for (let sales = 10_000; sales <= MAX_ANNUAL_SALES; sales += 49_999) {
+        const e = calculateEstimate(sales, tier.id);
+        if (e.status !== "ok") throw new Error("expected ok");
+        expect(e.fundingAmount).toBeLessThanOrEqual(MAX_FUNDING_AMOUNT);
+      }
+    }
+  });
+
+  it("keeps the estimated payment below the applicant's own monthly revenue, in every tier", () => {
+    // Guards the placeholder terms and factor rates: payment / monthly revenue
+    // = multiple x factorRate / termMonths. Today: 48%, 31%, 22%, 17%.
+    for (const tier of TIB_TIERS.filter((t) => t.eligible)) {
+      const sales = 600_000;
+      const e = calculateEstimate(sales, tier.id);
+      if (e.status !== "ok") throw new Error("expected ok");
+      const shareOfMonthlyRevenue = e.monthlyPayment / (sales / 12);
+      expect(shareOfMonthlyRevenue).toBeGreaterThan(0);
+      expect(shareOfMonthlyRevenue).toBeLessThan(1);
+    }
   });
 
   it("treats anything above $5,000,000 the same as $5,000,000", () => {
@@ -99,9 +127,17 @@ describe("estimateRange", () => {
     expect(estimateRange({ status: "ineligible" })).toBeNull();
     expect(estimateRange({ status: "incomplete" })).toBeNull();
   });
-  it("brackets the estimate and respects the cap", () => {
-    expect(estimateRange(calculateEstimate(300_000, "2-5y"))).toEqual({ low: 360_000, high: 540_000 });
-    expect(estimateRange(calculateEstimate(5_000_000, "5y-plus"))?.high).toBe(MAX_FUNDING_AMOUNT);
+  it("runs from 20% below the estimate UP TO the estimate, never above the headline", () => {
+    expect(estimateRange(calculateEstimate(300_000, "2-5y"))).toEqual({ low: 40_000, high: 50_000 });
+    expect(estimateRange(calculateEstimate(10_000, "2-5y"))).toEqual({ low: 1_300, high: 1_600 });
+    for (const sales of [10_000, 299_999, 600_000, 1_234_567, 5_000_000]) {
+      const e = calculateEstimate(sales, "5y-plus");
+      const r = estimateRange(e);
+      if (e.status !== "ok" || !r) throw new Error("expected a range");
+      expect(r.high).toBe(e.fundingAmount);
+      expect(r.low).toBeLessThanOrEqual(r.high);
+      expect(r.high).toBeLessThanOrEqual(MAX_FUNDING_AMOUNT);
+    }
   });
 });
 

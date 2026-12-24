@@ -27,7 +27,7 @@ With no env vars set, applications and feedback are saved to `data/*.jsonl` (git
 The site ships with placeholders. Each one shows an amber **VERIFY** tag on the page until you confirm it.
 
 1. **`lib/site-config.ts`**: company story for `/about`, phone, email, mailing address, hours, qualification minimums, product wording and example amounts, testimonials, response and decision times, TCPA consent text. Flip the matching flag in `VERIFIED` to `true` when a group is confirmed.
-2. **`lib/calculator.ts`**: revenue multiples, factor rates, terms, max funding and range spread. These are placeholders, not real underwriting numbers. If you change them, update the expected numbers in `lib/calculator.test.ts`.
+2. **`lib/calculator.ts`**: the funding multiple of monthly revenue (`FUNDING_MULTIPLE_OF_MONTHLY_REVENUE`, currently 2), factor rates, terms, the funding ceiling (`MAX_FUNDING_AMOUNT`, $5,000,000, kept equal to `REQUEST_LIMITS.max` in `lib/site-config.ts`) and the thank-you range. These are placeholders, not real underwriting numbers. If you change them, update the expected numbers in `lib/calculator.test.ts`. The tests also check that the estimated payment stays below the applicant's monthly revenue, so a larger multiple or shorter terms will fail them until the payment is realistic.
 3. **`/privacy`, `/terms`, `/disclosures`**: template text. Have an attorney review.
 4. **Photos**: `PhotoSlot` draws a placeholder. Put real photos in `public/images/` and pass `src="/images/..."` (see `components/ValueProps.tsx` and `components/ProductTabs.tsx`).
 
@@ -37,7 +37,7 @@ The placeholder minimum time in business is "3+ months", matching the calculator
 
 | File | Purpose |
 | --- | --- |
-| `lib/calculator.ts` | All calculator math, commented. The only place to change multipliers and factor rates. |
+| `lib/calculator.ts` | All calculator math, commented. The place to change the funding multiple, factor rates and terms. |
 | `lib/site-config.ts` | Brand, contact, copy with numbers or claims, dropdown options. |
 | `lib/validation.ts` | Form rules, shared by the browser and the API. |
 | `lib/storage.ts` | Saves leads and feedback (file or Redis). |

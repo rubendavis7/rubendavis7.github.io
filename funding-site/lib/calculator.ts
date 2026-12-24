@@ -10,13 +10,14 @@
  * with numbers you have confirmed, then set VERIFIED.calculator = true in
  * lib/site-config.ts to remove the on-page [VERIFY] tags.
  *
- * How the estimate works (two steps):
+ * How the estimate works (three steps):
  *
- *   1. fundingAmount   = annualSales x tier.salesMultiple (1.5 for every tier,
- *                        see FUNDING_MULTIPLE_OF_ANNUAL_SALES below)
+ *   1. monthlyRevenue  = annualSales / 12
+ *   2. fundingAmount   = monthlyRevenue x tier.revenueMultiple (2 for every tier,
+ *                        see FUNDING_MULTIPLE_OF_MONTHLY_REVENUE below)
  *                        (never more than MAX_FUNDING_AMOUNT,
  *                         rounded down to the nearest FUNDING_ROUND_TO)
- *   2. totalPayback    = fundingAmount x tier.factorRate
+ *   3. totalPayback    = fundingAmount x tier.factorRate
  *      monthlyPayment  = totalPayback / tier.termMonths
  *      weeklyPayment   = totalPayback / (tier.termMonths x WEEKS_PER_MONTH)
  *
@@ -37,24 +38,33 @@ export const SMALL_OFFER_SALES_THRESHOLD = 300_000;
 
 /**
  * [VERIFY] THE HEADLINE NUMBER. Every eligible visitor is shown this multiple of
- * their ANNUAL sales, the same for every time-in-business tier.
- * 1.5 means $300,000 in annual sales shows $450,000.
+ * their MONTHLY revenue (annual sales / 12), the same for every time-in-business
+ * tier. 2 means $50,000 a month ($600,000 a year) shows $100,000.
  * To change it, change this one number. To give tiers different multiples
- * again, set salesMultiple on each tier below to its own value.
+ * again, set revenueMultiple on each tier below to its own value.
+ *
+ * Keep an eye on the payment estimate when you change this: the monthly payment
+ * as a share of monthly revenue is multiple x factorRate / termMonths. Today that
+ * is 48% (3-9 mo), 31% (10-24 mo), 22% (2-5 yr) and 17% (5 yr+).
  */
-export const FUNDING_MULTIPLE_OF_ANNUAL_SALES = 1.5;
+export const FUNDING_MULTIPLE_OF_MONTHLY_REVENUE = 2;
 
 /**
- * [VERIFY] Largest amount the calculator will ever show.
- * Set to the multiple x the top of the sales slider, so it never limits anyone.
- * Replace it with a smaller dollar figure to put a real ceiling on the estimate.
+ * [VERIFY] Largest amount the calculator will ever show. Keep this equal to the
+ * largest request the application form accepts (REQUEST_LIMITS.max in
+ * lib/site-config.ts). At a 2x monthly multiple the top of the sales slider
+ * ($5,000,000) gives $833,300, so this ceiling does not bind inside the slider
+ * range; it is a guard if the multiple or the slider range is raised later.
  */
-export const MAX_FUNDING_AMOUNT = MAX_ANNUAL_SALES * FUNDING_MULTIPLE_OF_ANNUAL_SALES;
+export const MAX_FUNDING_AMOUNT = 5_000_000;
 
 /** Estimates are rounded down to the nearest multiple of this. */
 export const FUNDING_ROUND_TO = 100;
 
-/** [VERIFY] The thank-you screen shows a range: estimate -/+ this share (0.2 = 20%). */
+/**
+ * [VERIFY] The thank-you screen shows a range that runs from this share below the
+ * estimate UP TO the estimate (0.2 = 20% below). It never goes above the headline.
+ */
 export const ESTIMATE_RANGE_SPREAD = 0.2;
 
 const WEEKS_PER_MONTH = 52 / 12;
@@ -68,8 +78,8 @@ export interface TibTier {
   label: string;
   /** false = no estimate is shown for this tier. */
   eligible: boolean;
-  /** [VERIFY] Funding amount as a multiple of ANNUAL sales. */
-  salesMultiple: number;
+  /** [VERIFY] Funding amount as a multiple of ONE MONTH of revenue. */
+  revenueMultiple: number;
   /** [VERIFY] Factor rate. Total payback = funding amount x factor rate. */
   factorRate: number;
   /** [VERIFY] Estimated term in months, used only to size the payment estimate. */
@@ -78,14 +88,14 @@ export interface TibTier {
 
 /**
  * One row per time-in-business button, in the order they appear.
- * [VERIFY] all salesMultiple / factorRate / termMonths values.
+ * [VERIFY] all revenueMultiple / factorRate / termMonths values.
  */
 export const TIB_TIERS: readonly TibTier[] = [
-  { id: "not-open", label: "Not open yet", eligible: false, salesMultiple: 0, factorRate: 0, termMonths: 0 },
-  { id: "3-9m", label: "3 – 9 months", eligible: true, salesMultiple: FUNDING_MULTIPLE_OF_ANNUAL_SALES, factorRate: 1.45, termMonths: 6 },
-  { id: "10-24m", label: "10 – 24 months", eligible: true, salesMultiple: FUNDING_MULTIPLE_OF_ANNUAL_SALES, factorRate: 1.38, termMonths: 9 },
-  { id: "2-5y", label: "2 – 5 years", eligible: true, salesMultiple: FUNDING_MULTIPLE_OF_ANNUAL_SALES, factorRate: 1.32, termMonths: 12 },
-  { id: "5y-plus", label: "5 years+", eligible: true, salesMultiple: FUNDING_MULTIPLE_OF_ANNUAL_SALES, factorRate: 1.28, termMonths: 15 },
+  { id: "not-open", label: "Not open yet", eligible: false, revenueMultiple: 0, factorRate: 0, termMonths: 0 },
+  { id: "3-9m", label: "3 – 9 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.45, termMonths: 6 },
+  { id: "10-24m", label: "10 – 24 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.38, termMonths: 9 },
+  { id: "2-5y", label: "2 – 5 years", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.32, termMonths: 12 },
+  { id: "5y-plus", label: "5 years+", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.28, termMonths: 15 },
 ];
 
 export const DEFAULT_TIB: TibId = "2-5y";
@@ -141,8 +151,9 @@ export function calculateEstimate(annualSales: number | null, tibId: TibId): Est
   }
 
   const sales = Math.min(annualSales, MAX_ANNUAL_SALES);
+  const monthlyRevenue = sales / 12;
 
-  const uncapped = sales * tier.salesMultiple;
+  const uncapped = monthlyRevenue * tier.revenueMultiple;
   const capped = uncapped > MAX_FUNDING_AMOUNT;
   const limited = Math.min(uncapped, MAX_FUNDING_AMOUNT);
   // The tiny epsilon stops floating-point noise from rounding 2,500 down to 2,400.
@@ -165,13 +176,13 @@ export function calculateEstimate(annualSales: number | null, tibId: TibId): Est
   };
 }
 
-/** Low/high range around an estimate, for the thank-you screen. null when there is no estimate. */
+/** Low/high range for the thank-you screen: from ESTIMATE_RANGE_SPREAD below the estimate up to it. null when there is no estimate. */
 export function estimateRange(estimate: Estimate): { low: number; high: number } | null {
   if (estimate.status !== "ok" || estimate.fundingAmount <= 0) return null;
   const round = (n: number) => Math.round(n / FUNDING_ROUND_TO) * FUNDING_ROUND_TO;
   return {
     low: round(estimate.fundingAmount * (1 - ESTIMATE_RANGE_SPREAD)),
-    high: Math.min(MAX_FUNDING_AMOUNT, round(estimate.fundingAmount * (1 + ESTIMATE_RANGE_SPREAD))),
+    high: estimate.fundingAmount, // never above the headline figure the visitor saw
   };
 }
 

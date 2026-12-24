@@ -18,7 +18,7 @@ export const VERIFIED = {
   testimonials: false,
   /** Any decision or response time ("24 hours"). */
   timing: false,
-  /** Multipliers, factor rates and terms in lib/calculator.ts. */
+  /** Funding multiple, factor rates and terms in lib/calculator.ts. */
   calculator: false,
   /** Company story on /about. */
   about: false,

@@ -98,7 +98,7 @@ export function Calculator() {
         <div aria-live="polite" className="flex flex-col gap-4">
           <div className="rounded-3xl bg-ink-950 p-6 text-white sm:p-7">
             <p className="text-sm font-semibold text-ink-300">
-              Estimated funding amount <VerifyTag k="calculator" className="ml-1" />
+              Illustrative maximum, based on your sales <VerifyTag k="calculator" className="ml-1" />
             </p>
             <p data-testid="out-funding" className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
               {ok ? formatUSD(estimate.fundingAmount) : NO_VALUE}
