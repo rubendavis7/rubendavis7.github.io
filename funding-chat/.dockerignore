@@ -1,0 +1,6 @@
+.env
+facts.md
+data/
+.venv/
+__pycache__/
+tests/

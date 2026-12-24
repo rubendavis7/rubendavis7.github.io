@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saved conversations</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/admin.css">
+</head>
+<body class="admin">
+<div class="top">
+  <h1>Saved conversations</h1>
+  <input id="q" type="search" placeholder="Search what people said" aria-label="Search">
+  <a href="/admin/export.csv" download>Download all (CSV)</a>
+  <p id="status"></p>
+</div>
+<div class="cols">
+  <div><div id="chats"></div><button id="more" class="new" type="button" hidden>Show more</button></div>
+  <section id="view" aria-live="polite"><p class="msg error">Pick a conversation.</p></section>
+</div>
+<script src="/static/render.js"></script>
+<script src="/static/admin.js"></script>
+</body>
+</html>
