@@ -103,10 +103,9 @@ export function Calculator() {
             <p data-testid="out-funding" className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
               {ok ? formatUSD(estimate.fundingAmount) : NO_VALUE}
             </p>
-            {ok && (
+            {ok && estimate.capped && (
               <p className="mt-2 text-sm text-ink-300">
-                {estimate.capped ? "Calculator maximum. Larger amounts are reviewed case by case. " : ""}
-                Example factor rate {estimate.factorRate.toFixed(2)}.
+                Calculator maximum. Larger amounts are reviewed case by case.
               </p>
             )}
           </div>
@@ -119,12 +118,6 @@ export function Calculator() {
               {ok ? formatUSD(estimate.monthlyPayment) : NO_VALUE}
               {ok && <span className="ml-1 text-lg font-semibold text-ink-500">/ month</span>}
             </p>
-            {ok && (
-              <p className="mt-2 text-sm text-ink-600">
-                About {formatUSD(estimate.weeklyPayment)} a week. Remitted daily or weekly from your sales, so the
-                actual amount moves with your revenue.
-              </p>
-            )}
           </div>
 
           {estimate.status === "ineligible" && (
@@ -153,8 +146,7 @@ export function Calculator() {
           Get Funded Today! <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </Link>
         <p className="text-xs leading-relaxed text-ink-500">
-          Estimate only. Not an offer or an approval. The amount, factor rate and payment are set in underwriting
-          after we review a complete application.
+          Estimate only. Not an offer or an approval. Your actual funding amount and payment depend on underwriting.
         </p>
       </div>
     </div>

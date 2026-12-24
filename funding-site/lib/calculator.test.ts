@@ -92,16 +92,26 @@ describe("calculateEstimate boundaries", () => {
     }
   });
 
-  it("keeps the estimated payment below the applicant's own monthly revenue, in every tier", () => {
-    // Guards the placeholder terms and factor rates: payment / monthly revenue
-    // = multiple x factorRate / termMonths. Today: 48%, 31%, 22%, 17%.
+  it("keeps the illustrative payment below a quarter of monthly sales in every eligible tier", () => {
+    // Guard the illustration only. These are not actual financing terms.
     for (const tier of TIB_TIERS.filter((t) => t.eligible)) {
       const sales = 600_000;
       const e = calculateEstimate(sales, tier.id);
       if (e.status !== "ok") throw new Error("expected ok");
       const shareOfMonthlyRevenue = e.monthlyPayment / (sales / 12);
       expect(shareOfMonthlyRevenue).toBeGreaterThan(0);
-      expect(shareOfMonthlyRevenue).toBeLessThan(1);
+      expect(shareOfMonthlyRevenue).toBeLessThan(0.25);
+    }
+  });
+
+  it("lowers the monthly payment for both newer-business tiers without changing the total payback", () => {
+    for (const [tier, payback, monthly] of [["3-9m", 145_000, 10_357], ["10-24m", 138_000, 9_857]] as const) {
+      const estimate = calculateEstimate(600_000, tier);
+      if (estimate.status !== "ok") throw new Error("expected ok");
+      expect(estimate.fundingAmount).toBe(100_000);
+      expect(estimate.termMonths).toBe(14);
+      expect(estimate.totalPayback).toBe(payback);
+      expect(estimate.monthlyPayment).toBe(monthly);
     }
   });
 

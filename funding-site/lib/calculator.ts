@@ -45,7 +45,8 @@ export const SMALL_OFFER_SALES_THRESHOLD = 300_000;
  *
  * Keep an eye on the payment estimate when you change this: the monthly payment
  * as a share of monthly revenue is multiple x factorRate / termMonths. Today that
- * is 48% (3-9 mo), 31% (10-24 mo), 22% (2-5 yr) and 17% (5 yr+).
+ * is about 21% (3-9 mo), 20% (10-24 mo), 22% (2-5 yr) and 17% (5 yr+).
+ * These are illustrations only, not lender terms.
  */
 export const FUNDING_MULTIPLE_OF_MONTHLY_REVENUE = 2;
 
@@ -92,8 +93,8 @@ export interface TibTier {
  */
 export const TIB_TIERS: readonly TibTier[] = [
   { id: "not-open", label: "Not open yet", eligible: false, revenueMultiple: 0, factorRate: 0, termMonths: 0 },
-  { id: "3-9m", label: "3 – 9 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.45, termMonths: 6 },
-  { id: "10-24m", label: "10 – 24 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.38, termMonths: 9 },
+  { id: "3-9m", label: "3 – 9 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.45, termMonths: 14 },
+  { id: "10-24m", label: "10 – 24 months", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.38, termMonths: 14 },
   { id: "2-5y", label: "2 – 5 years", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.32, termMonths: 12 },
   { id: "5y-plus", label: "5 years+", eligible: true, revenueMultiple: FUNDING_MULTIPLE_OF_MONTHLY_REVENUE, factorRate: 1.28, termMonths: 15 },
 ];

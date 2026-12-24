@@ -3,7 +3,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BadgeCheck, Check, Clock, Landmark, RefreshCw, Wallet } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { LOWEST_FACTOR_RATE } from "@/lib/calculator";
 import { PRODUCTS, TIMING } from "@/lib/site-config";
 import { VerifyTag, cx } from "./ui";
 
@@ -59,17 +58,12 @@ const slides: { label: string; render: () => ReactNode }[] = [
     ),
   },
   {
-    label: "Starting rates",
+    label: "Review your offer",
     render: () => (
-      <Screen title="Starting rates">
+      <Screen title="Review your offer">
         <p className="text-lg font-extrabold leading-tight text-ink-950">See the cost before you sign.</p>
-        <div className="mt-4 rounded-2xl bg-ink-950 p-4 text-white">
-          <p className="text-xs text-ink-300">Factor rates from</p>
-          <p className="mt-1 text-4xl font-extrabold tabular-nums">{LOWEST_FACTOR_RATE.toFixed(2)}</p>
-          <VerifyTag k="calculator" className="mt-2" />
-        </div>
-        <p className="mt-3 text-xs leading-relaxed text-ink-600">
-          Example for working capital. Your rate is set in underwriting. A factor rate is not an interest rate or APR.
+        <p className="mt-4 text-sm leading-relaxed text-ink-600">
+          If you get an offer, review the funding amount and total payback before you decide.
         </p>
         <div className="mt-auto grid grid-cols-2 gap-2 text-center text-[11px] font-semibold text-ink-700">
           <span className="rounded-xl bg-ink-100 py-2">Amount</span>
