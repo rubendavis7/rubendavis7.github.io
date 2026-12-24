@@ -25,11 +25,22 @@
   <h1>Ask me any question about financing.</h1>
   <form id="form">
     <textarea id="box" rows="1" maxlength="4000" placeholder="Ask anything" aria-label="Your question" autofocus></textarea>
+    <button id="mic" type="button" aria-label="Talk instead of typing" title="Talk" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+    </button>
     <button id="send" type="submit" aria-label="Send" disabled></button>
   </form>
-  <p class="note">AI assistant, and it can be wrong. Chats are saved and Delta Capital Group may read them. Don't share Social Security or bank numbers. All funding is subject to review.</p>
+  <section id="voice" aria-label="Voice chat" hidden>
+    <button id="orb" type="button"><canvas id="water" aria-hidden="true"></canvas></button>
+    <p id="state" role="status"></p>
+    <p id="heard"></p>
+    <button id="end" type="button">Back to typing</button>
+  </section>
+  <p class="note">AI assistant, and it can be wrong. Chats are saved and Delta Capital Group may read them. Don't share Social Security or bank numbers. All funding is subject to review.<span id="voicenote" hidden> Your browser turns your voice into text. Only the text is saved here, not the recording.</span></p>
 </main>
 <script src="/static/render.js"></script>
 <script src="/static/chat.js"></script>
+<script src="/static/orb.js"></script>
+<script src="/static/voice.js"></script>
 </body>
 </html>

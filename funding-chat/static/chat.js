@@ -10,6 +10,7 @@ function bubble(role, text) {
   main.classList.remove("empty");
   return el;
 }
+function addListen(el, text) { if (window.Voice) Voice.addListen(el, text); }
 function toEnd() { scroll.scrollTop = scroll.scrollHeight; }
 function ready() {
   send.disabled = !running && !box.value.trim();
@@ -46,25 +47,28 @@ async function refresh() {
   }));
 }
 function fresh() {
+  if (window.Voice) { Voice.close(); Voice.hush(); }
   if (running) running.abort();
   current = null; history.replaceState(null, "", "/");
   log.replaceChildren(); main.classList.add("empty"); side(false); box.focus(); refresh();
 }
 async function show(id) {
+  if (window.Voice) { Voice.close(); Voice.hush(); }
   if (running) running.abort();
   try {
     const messages = await getJson("/api/conversations/" + id);
     current = id; history.replaceState(null, "", "#" + id);
-    log.replaceChildren(); messages.forEach((m) => bubble(m.role, m.text));
+    log.replaceChildren(); messages.forEach((m) => { const el = bubble(m.role, m.text); if (m.role === "assistant") addListen(el, m.text); });
     side(false); toEnd(); refresh();
   } catch { fresh(); }
 }
-async function ask(text) {
+// onText(answerSoFar, replaced) lets voice mode read the answer aloud while it arrives.
+async function ask(text, onText) {
   const mine = running = new AbortController();
   bubble("user", text);
   const el = bubble("assistant", "");
   el.classList.add("wait"); ready(); toEnd();
-  let answer = "", finished = false;
+  let answer = "", finished = false, problem = "";
   const here = () => el.isConnected;
   try {
     const r = await fetch("/api/chat", {
@@ -91,6 +95,7 @@ async function ask(text) {
           const low = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
           answer = e.type === "text" ? answer + e.text : e.text;
           el.classList.remove("wait"); render(el, answer);
+          if (onText) onText(answer, e.type === "replace");
           if (low) toEnd();
         }
       }
@@ -100,12 +105,15 @@ async function ask(text) {
     if (e.name === "AbortError") { if (!answer) el.remove(); }
     else {
       const msg = e instanceof TypeError ? "Can't reach the chat right now. Try again in a minute." : e.message;
+      problem = msg;
       if (answer) bubble("error", msg); else { el.classList.add("error"); render(el, msg); }
     }
   }
   el.classList.remove("wait");
+  if (answer && el.isConnected) addListen(el, answer);
   if (running === mine) running = null;
   ready(); refresh();
+  return { stopped: mine.signal.aborted, problem };
 }
 $("form").onsubmit = (e) => {
   e.preventDefault();
@@ -121,6 +129,6 @@ box.onkeydown = (e) => {
 $("new").onclick = fresh;
 $("menu").onclick = () => side(true);
 $("close").onclick = $("shade").onclick = () => side(false);
-document.onkeydown = (e) => { if (e.key === "Escape") side(false); };
-if (location.hash.length > 1) show(location.hash.slice(1)); else refresh();
+document.onkeydown = (e) => { if (e.key === "Escape") { side(false); if (window.Voice) Voice.close(); } };
 ready();
+window.addEventListener("DOMContentLoaded", () => { if (location.hash.length > 1) show(location.hash.slice(1)); else refresh(); });

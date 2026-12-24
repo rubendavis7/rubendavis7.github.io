@@ -29,6 +29,12 @@ If the AI is down or the daily limit is reached, the chat falls back to the quic
 - `go-public.bat` gives you a temporary public link through Cloudflare. The link changes each time, and it works only while this computer is on.
 - For a permanent address that is always on, host the `Dockerfile` on a small server with HTTPS in front and a `/data` volume holding `facts.md`. If a Cloudflare proxy is in front, and the server can only be reached through it, set `TRUST_PROXY=1` so limits count each visitor separately.
 
+## Voice
+
+The microphone button starts a spoken conversation: tap, talk, and the answer is read aloud, then it listens again. Tap the glass orb to send early or to interrupt. Every answer also has a Listen button.
+
+Voice uses the visitor's own browser, so it costs nothing extra. It works in current Chrome, Edge and Safari; other browsers don't show the microphone. Browsers only allow the microphone on https addresses and on localhost. The browser's maker (Google, Microsoft or Apple) may process the audio to turn it into text. This app never receives or saves the recording.
+
 ## What is saved
 
 Chats are in `data/chats.db`. Social Security, card, EIN, routing and account numbers are removed before anything is saved or sent to the AI. This works by pattern, so an unusual format can get through. When a visitor removes a chat it leaves their list only; you keep the copy until you delete it in `/admin`. Chat history belongs to one browser: there are no visitor accounts, so it doesn't follow people to another device.
