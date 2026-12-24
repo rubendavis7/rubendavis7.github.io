@@ -241,12 +241,12 @@ body {
 .funding-chat-apply {
   display: inline-block;
   margin-top: 0.55rem;
-  color: #c1d7ff;
+  color: #075647;
   font-size: 0.76rem;
   text-decoration: underline;
   text-underline-offset: 0.16em;
 }
 .funding-chat-apply:focus-visible {
-  outline: 2px solid #c1d7ff;
+  outline: 2px solid #075647;
   outline-offset: 3px;
 }
