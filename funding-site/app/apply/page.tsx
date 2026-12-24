@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ApplyForm } from "@/components/apply/ApplyForm";
+import { DemoBanner } from "@/components/DemoBanner";
 import { Container } from "@/components/ui";
 import { MAX_ANNUAL_SALES, isTibId } from "@/lib/calculator";
 
@@ -35,6 +36,8 @@ export default function ApplyPage({ searchParams }: PageProps<"/apply">) {
   return (
     <section className="py-10 sm:py-16">
       <Container>
+        {/* Sits above both the form and the thank-you screen, which share this page. */}
+        <DemoBanner className="mx-auto mb-6 max-w-xl" />
         <Suspense fallback={<FormSkeleton />}>
           <PrefilledForm searchParams={searchParams} />
         </Suspense>

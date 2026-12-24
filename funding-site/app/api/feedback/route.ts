@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isDemoMode } from "@/lib/demo-mode";
 import { notifyFeedback } from "@/lib/notify";
 import { clientIp, isRateLimited } from "@/lib/rate-limit";
 import { findApplication, saveFeedback, type FeedbackRecord } from "@/lib/storage";
@@ -27,6 +28,9 @@ export async function POST(request: Request) {
 
   const result = validateFeedback(body);
   if (!result.ok) return fail(422, "That feedback couldn't be saved.", { fieldErrors: result.errors });
+
+  // DEMO MODE: no application lookup, nothing saved, no alerts.
+  if (isDemoMode()) return NextResponse.json({ ok: true });
 
   let application;
   try {
