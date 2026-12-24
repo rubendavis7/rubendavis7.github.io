@@ -27,3 +27,21 @@ export const fundingChatMock: FundingChatEngine = {
     return "This is a preview of the chat. Try asking about requirements, documents, or how to apply.";
   },
 };
+
+export const fundingChatLive: FundingChatEngine = {
+  async reply(messages, signal) {
+    const question = messages.findLast(message => message.role === "visitor")?.text;
+    if (!question) throw new Error("Question required");
+    const response = await fetch("/api/funding-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+      cache: "no-store",
+      signal,
+    });
+    if (!response.ok) throw new Error("Funding chat unavailable");
+    const data: { reply?: unknown } = await response.json();
+    if (typeof data.reply !== "string" || !data.reply) throw new Error("No reply");
+    return data.reply;
+  },
+};

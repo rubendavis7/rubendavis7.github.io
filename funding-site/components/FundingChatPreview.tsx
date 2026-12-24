@@ -2,18 +2,18 @@
 
 import { ArrowUp, MessageCircleMore, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { fundingChatMock, previewPrompts, type ChatMessage } from "@/lib/funding-chat-preview";
+import { fundingChatLive, fundingChatMock, previewPrompts, type ChatMessage } from "@/lib/funding-chat-preview";
 
 const INTRO: ChatMessage = {
   role: "assistant",
   text: "Ask a sample question about requirements, paperwork, or applying.",
 };
 
-export function FundingChatPreview() {
+export function FundingChatPreview({ live }: { live: boolean }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([INTRO]);
+  const [messages, setMessages] = useState<ChatMessage[]>([live ? { role: "assistant", text: "Ask me a question about business funding." } : INTRO]);
   const [busy, setBusy] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -53,11 +53,11 @@ export function FundingChatPreview() {
     setMessages(next);
     setBusy(true);
     try {
-      const reply = await fundingChatMock.reply(next.slice(-16), controller.signal);
+      const reply = await (live ? fundingChatLive : fundingChatMock).reply(next.slice(-16), controller.signal);
       if (!controller.signal.aborted) setMessages([...next, { role: "assistant", text: reply }]);
     } catch {
       if (!controller.signal.aborted) {
-        setMessages([...next, { role: "assistant", text: "The preview couldn't answer that. You can try again." }]);
+        setMessages([...next, { role: "assistant", text: live ? "Chat couldn't answer right now. You can try again or use the application link." : "The preview couldn't answer that. You can try again." }]);
       }
     } finally {
       request.current = null;
@@ -78,7 +78,7 @@ export function FundingChatPreview() {
           <div className="funding-chat-brandIcon" aria-hidden="true"><MessageCircleMore size={21} /></div>
           <div>
             <h2 ref={heading} tabIndex={-1} id={`${id}-title`} className="funding-chat-title">Funding chat</h2>
-            <p className="funding-chat-subtitle">Interactive preview · sample replies</p>
+            <p className="funding-chat-subtitle">{live ? "Private preview · live answers" : "Interactive preview · sample replies"}</p>
           </div>
           <button type="button" className="funding-chat-close" aria-label="Close funding chat" onClick={close}>
             <X size={21} aria-hidden="true" />
@@ -87,7 +87,7 @@ export function FundingChatPreview() {
         <div className="funding-chat-thread" ref={thread} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text" tabIndex={0}>
           {messages.map((message, index) => (
             <div className="funding-chat-message" data-role={message.role} key={index}>
-              <span className="sr-only">{message.role === "visitor" ? "You: " : "Preview assistant: "}</span>{message.text}
+              <span className="sr-only">{message.role === "visitor" ? "You: " : "Funding chat: "}</span>{message.text}
             </div>
           ))}
           {busy && <p className="funding-chat-waiting">Replying…</p>}
@@ -98,15 +98,16 @@ export function FundingChatPreview() {
           )}
         </div>
         <form className="funding-chat-composer" onSubmit={submit}>
-          <label className="sr-only" htmlFor={`${id}-input`}>Ask a sample question</label>
+          <label className="sr-only" htmlFor={`${id}-input`}>{live ? "Ask a funding question" : "Ask a sample question"}</label>
           <div className="funding-chat-inputRow">
-            <input id={`${id}-input`} placeholder="Ask a sample question…" maxLength={500} value={text}
+            <input id={`${id}-input`} placeholder={live ? "Ask a funding question…" : "Ask a sample question…"} maxLength={500} value={text}
               onChange={(event) => setText(event.target.value)} autoComplete="off" />
-            <button type="submit" disabled={!text.trim() || busy} aria-label="Send sample question">
+            <button type="submit" disabled={!text.trim() || busy} aria-label="Send question">
               <ArrowUp size={19} aria-hidden="true" />
             </button>
           </div>
-          <p className="funding-chat-notice">Do not enter personal or financial information.</p>
+          {live && <a className="funding-chat-apply" href="https://deltacapitalgroup.com/ruben/" target="_blank" rel="noopener noreferrer">Start application <span aria-hidden="true">↗</span></a>}
+          <p className="funding-chat-notice">{live ? "Questions are sent to Claude. Do not enter personal or financial information." : "Do not enter personal or financial information."}</p>
         </form>
       </section>
       <button ref={launcher} type="button" className="funding-chat-orb" aria-expanded={open} aria-controls={`${id}-panel`}

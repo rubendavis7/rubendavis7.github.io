@@ -237,3 +237,16 @@ body {
 .funding-chat-inputRow button:disabled { background:#e3eeec; color:#5c756f; cursor:default; }
 .funding-chat-notice { margin-block-start:.42rem; color:#43566b; font-size:.68rem; }
 @media (prefers-reduced-motion: reduce) { .funding-chat-panel, .funding-chat-orb { transition:none; } }
+
+.funding-chat-apply {
+  display: inline-block;
+  margin-top: 0.55rem;
+  color: #c1d7ff;
+  font-size: 0.76rem;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.funding-chat-apply:focus-visible {
+  outline: 2px solid #c1d7ff;
+  outline-offset: 3px;
+}
