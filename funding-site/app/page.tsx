@@ -10,9 +10,9 @@ export default function HomePage() {
   return (
     <>
       <Hero />
+      <CalculatorSection />
       <ValueProps />
       <Qualification />
-      <CalculatorSection />
       <div className="border-t border-ink-100" />
       <ProductTabs />
       <Testimonials />

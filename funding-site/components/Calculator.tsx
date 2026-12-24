@@ -4,15 +4,16 @@ import { ArrowRight, CircleAlert, Info } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type CSSProperties } from "react";
 import {
-  DEFAULT_ANNUAL_SALES,
+  DEFAULT_MONTHLY_REVENUE,
   DEFAULT_TIB,
-  MAX_ANNUAL_SALES,
-  MIN_ANNUAL_SALES,
+  MAX_MONTHLY_REVENUE,
+  MIN_MONTHLY_REVENUE,
   SLIDER_STEPS,
-  SMALL_OFFER_SALES_THRESHOLD,
-  calculateEstimate,
-  salesToSlider,
-  sliderToSales,
+  SMALL_OFFER_MONTHLY_REVENUE,
+  annualizeRevenue,
+  calculateMonthlyEstimate,
+  monthlyRevenueToSlider,
+  sliderToMonthlyRevenue,
   type TibId,
 } from "@/lib/calculator";
 import { formatUSD } from "@/lib/format";
@@ -28,14 +29,14 @@ export function Calculator() {
   const uid = useId();
   const [tib, setTib] = useState<TibId>(DEFAULT_TIB);
   // null = the input is empty. The slider and the input both read and write this one value.
-  const [sales, setSales] = useState<number | null>(DEFAULT_ANNUAL_SALES);
+  const [revenue, setRevenue] = useState<number | null>(DEFAULT_MONTHLY_REVENUE);
 
-  const estimate = calculateEstimate(sales, tib);
-  const sliderPos = salesToSlider(sales);
+  const estimate = calculateMonthlyEstimate(revenue, tib);
+  const sliderPos = monthlyRevenueToSlider(revenue);
   const ok = estimate.status === "ok";
 
   const applyHref = `/apply?${new URLSearchParams({
-    ...(sales !== null ? { sales: String(Math.min(MAX_ANNUAL_SALES, Math.max(0, sales))) } : {}),
+    ...(revenue !== null ? { sales: String(annualizeRevenue(revenue)) } : {}),
     tib,
   }).toString()}`;
 
@@ -50,22 +51,22 @@ export function Calculator() {
           <TibPills value={tib} onChange={setTib} labelledBy={`${uid}-tib`} />
         </div>
 
-        <label htmlFor={`${uid}-sales`} className="mt-8 block text-sm font-bold uppercase tracking-widest text-ink-600">
-          Annual sales
+        <label htmlFor={`${uid}-revenue`} className="mt-8 block text-sm font-bold uppercase tracking-widest text-ink-600">
+          Monthly revenue
         </label>
         <MoneyInput
-          id={`${uid}-sales`}
+          id={`${uid}-revenue`}
           data-testid="sales-input"
           className="mt-3"
           size="xl"
-          value={sales}
-          max={MAX_ANNUAL_SALES}
-          suffix={sales !== null && sales >= MAX_ANNUAL_SALES ? "+" : undefined}
+          value={revenue}
+          max={MAX_MONTHLY_REVENUE}
+          suffix={revenue !== null && revenue >= MAX_MONTHLY_REVENUE ? "+" : undefined}
           placeholder="0"
-          aria-describedby={`${uid}-sales-hint`}
-          onValueChange={setSales}
+          aria-describedby={`${uid}-revenue-hint`}
+          onValueChange={setRevenue}
           onBlur={() => {
-            if (sales !== null && sales < MIN_ANNUAL_SALES) setSales(MIN_ANNUAL_SALES);
+            if (revenue !== null && revenue < MIN_MONTHLY_REVENUE) setRevenue(MIN_MONTHLY_REVENUE);
           }}
         />
 
@@ -77,18 +78,18 @@ export function Calculator() {
           max={SLIDER_STEPS}
           step={1}
           value={sliderPos}
-          aria-label="Annual sales"
-          aria-valuetext={sales === null ? "Not set" : `${formatUSD(sales)}${sales >= MAX_ANNUAL_SALES ? " or more" : ""}`}
+          aria-label="Monthly revenue"
+          aria-valuetext={revenue === null ? "Not set" : `${formatUSD(revenue)}${revenue >= MAX_MONTHLY_REVENUE ? " or more" : ""}`}
           style={{ "--fill": `${(sliderPos / SLIDER_STEPS) * 100}%` } as CSSProperties}
-          onChange={(e) => setSales(sliderToSales(Number(e.target.value)))}
+          onChange={(e) => setRevenue(sliderToMonthlyRevenue(Number(e.target.value)))}
         />
         <div className="flex justify-between text-xs font-semibold text-ink-500" aria-hidden="true">
-          <span>{formatUSD(MIN_ANNUAL_SALES)}</span>
-          <span>{formatUSD(MAX_ANNUAL_SALES)}+</span>
+          <span>{formatUSD(MIN_MONTHLY_REVENUE)}</span>
+          <span>{formatUSD(MAX_MONTHLY_REVENUE)}+</span>
         </div>
-        <p id={`${uid}-sales-hint`} className="mt-2 text-sm text-ink-500">
+        <p id={`${uid}-revenue-hint`} className="mt-2 text-sm text-ink-500">
           {estimate.status === "incomplete"
-            ? `Enter annual sales of at least ${formatUSD(MIN_ANNUAL_SALES)} to see an estimate.`
+            ? `Enter monthly revenue of at least ${formatUSD(MIN_MONTHLY_REVENUE)} to see an estimate.`
             : "Type a number or drag the slider. A rough figure is fine."}
         </p>
       </div>
@@ -98,7 +99,7 @@ export function Calculator() {
         <div aria-live="polite" className="flex flex-col gap-4">
           <div className="rounded-3xl bg-ink-950 p-6 text-white sm:p-7">
             <p className="text-sm font-semibold text-ink-300">
-              Illustrative maximum, based on your sales <VerifyTag k="calculator" className="ml-1" />
+              Illustrative maximum, based on your monthly revenue <VerifyTag k="calculator" className="ml-1" />
             </p>
             <p data-testid="out-funding" className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
               {ok ? formatUSD(estimate.fundingAmount) : NO_VALUE}
@@ -135,7 +136,7 @@ export function Calculator() {
             <div data-testid="notice-small-offer" className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <p>
-                <strong>Under {formatUSD(SMALL_OFFER_SALES_THRESHOLD)} in annual sales, offers may be smaller.</strong>{" "}
+                <strong>Under {formatUSD(SMALL_OFFER_MONTHLY_REVENUE)} in monthly revenue, offers may be smaller.</strong>{" "}
                 Have a specialist review your numbers before you count on this estimate.
               </p>
             </div>

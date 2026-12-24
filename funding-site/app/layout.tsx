@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { Footer } from "@/components/Footer";
-import { FundingChatPreview } from "@/components/FundingChatPreview";
 import { Header } from "@/components/Header";
 import { Providers } from "@/components/Providers";
-import { fundingChatPreviewEnabled, fundingChatPrivateKey } from "@/lib/funding-chat-settings";
 import { BRAND } from "@/lib/site-config";
 import "./globals.css";
 
@@ -24,7 +22,6 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const showFundingChatPreview = fundingChatPreviewEnabled();
   return (
     <html lang="en" className={`${GeistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
@@ -40,7 +37,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </main>
           <Footer />
-          {showFundingChatPreview && <FundingChatPreview live={Boolean(fundingChatPrivateKey())} />}
         </Providers>
       </body>
     </html>
