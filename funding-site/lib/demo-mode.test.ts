@@ -25,6 +25,7 @@ vi.mock("@/lib/notify", async (importOriginal) => {
 
 import { POST as apply } from "@/app/api/apply/route";
 import { POST as feedback } from "@/app/api/feedback/route";
+import { calculateEstimate, estimateRange } from "@/lib/calculator";
 import { isDemoMode } from "@/lib/demo-mode";
 import * as notify from "@/lib/notify";
 import * as storage from "@/lib/storage";
@@ -32,7 +33,7 @@ import * as storage from "@/lib/storage";
 const GOOD = {
   businessName: "Demo Test Co",
   industry: "Retail",
-  timeInBusiness: "2-5y",
+  timeInBusiness: "2-5y" as const,
   annualSales: 300_000,
   requestedAmount: 25_000,
   useOfFunds: "Inventory",
@@ -41,6 +42,11 @@ const GOOD = {
   phone: "(555) 234-5678",
   consent: true,
 };
+
+// The estimate the API should return for GOOD. Derived from the calculator, not
+// hard-coded, so this test keeps checking the demo bypass (not the calculator's
+// math, which lib/calculator.test.ts covers) when the multiple or terms change.
+const EXPECTED_ESTIMATE = estimateRange(calculateEstimate(GOOD.annualSales, GOOD.timeInBusiness));
 
 let ipCounter = 0;
 function post(url: string, body: unknown): Request {
@@ -105,7 +111,8 @@ describe("demo mode (default): POST /api/apply", () => {
     expect(Object.keys(json).sort()).toEqual(["applicationId", "estimate", "ok"]);
     expect(json.ok).toBe(true);
     expect(json.applicationId).toMatch(/^DEMO-[2-9A-Z]{8}$/);
-    expect(json.estimate).toEqual({ low: 20_000, high: 30_000 });
+    expect(EXPECTED_ESTIMATE).not.toBeNull();
+    expect(json.estimate).toEqual(EXPECTED_ESTIMATE);
     expectNothingLeftTheBuilding();
   });
 
