@@ -35,7 +35,7 @@ export const DEFAULT_MONTHLY_REVENUE = Math.round(500_000 / MONTHS_PER_YEAR);
 export const SMALL_OFFER_MONTHLY_REVENUE = 25_000;
 
 /** Illustrative funding, not an underwriting rule. */
-export const FUNDING_MULTIPLE_OF_MONTHLY_REVENUE = 1.25;
+export const FUNDING_MULTIPLE_OF_MONTHLY_REVENUE = 1.9;
 
 /** Matches REQUEST_LIMITS.max on the application. */
 export const MAX_FUNDING_AMOUNT = 5_000_000;
